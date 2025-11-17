@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Térképes kereső — Nagy földrajzi felfedezések (15–16. sz.)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <style>
+    body{font-family:system-ui,Segoe UI,Roboto,Arial;margin:0;display:flex;flex-direction:column;height:100vh}
+    #top{padding:12px;background:#0b5fff;color:white;display:flex;align-items:center;gap:12px}
+    #map{flex:1}
+    #sidebar{width:340px;max-width:40%;min-width:260px;padding:12px;box-shadow:0 0 8px rgba(0,0,0,.15);background:#f8f9fb}
+    .container{display:flex;flex:1;gap:12px;min-height:0}
+    .panel{background:white;padding:10px;border-radius:8px}
+    label{font-weight:600}
+    input[type=text]{width:100%;padding:6px;margin-top:6px;margin-bottom:10px}
+    button{padding:8px 10px;margin-right:6px}
+    ul{padding-left:18px}
+    .match-list{display:flex;flex-direction:column;gap:6px}
+    .match-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:6px;background:#eef2ff}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <div id="top">
+    <h2 style="margin:0;font-size:18px">Térképes kereső — 15–16. századi felfedezések</h2>
+    <div style="margin-left:auto">Nyomtatás: <button id="printBtn">Nyomtatás</button></div>
+  </div>
+
+  <div class="container">
+    <div id="map" style="height:100%"></div>
+
+    <aside id="sidebar">
+      <div class="panel">
+        <label>Keresés (felfedező vagy hely neve):</label>
+        <input type="text" id="search" placeholder="pl. Kolumbusz, Vasco da Gama, Calicut...">
+        <div style="display:flex;gap:6px;margin-bottom:8px">
+          <button id="searchBtn">Keresés</button>
+          <button id="fitAll">Mindet megmutat</button>
+          <button id="showAnswers">Megoldások mutatása</button>
+        </div>
+
+        <hr>
+        <h3>Feladatok</h3>
+        <ol>
+          <li>Keresd meg és kattints Kolumbusz 1492-es leszállóhelyére (San Salvador).</li>
+          <li>Zoomolj Vasco da Gama indiai érkezésére (Calicut/Kozhikode).</li>
+          <li>Találd meg a Jóreménység fokát (Bartolomeu Dias).</li>
+          <li>Mutasd meg Magellán útvonalának pontjait (Tűzföld, Cebu).</li>
+        </ol>
+
+        <hr>
+        <h3>Párosítás</h3>
+        <div class="match-list" id="matchArea"></div>
+
+        <div style="margin-top:8px">
+          <button id="checkMatches">Ellenőrzés</button>
+          <span id="matchResult" style="margin-left:8px;font-weight:700"></span>
+        </div>
+
+        <hr>
+        <details>
+          <summary>Tippek</summary>
+          <ul>
+            <li>Kolumbusz: Karib-térség, 1492.</li>
+            <li>Vasco da Gama: Indiai-óceán, 1498.</li>
+            <li>Dias: Afrika déli csücske, 1488.</li>
+            <li>Magellán: első föld körüli út (1519–1522).</li>
+          </ul>
+        </details>
+      </div>
+    </aside>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    const places = [
+      { id: 'columbus', name: 'Christopher Kolumbusz — San Salvador (1492)', lat: 24.05, lon: -74.5, info: 'Kolumbusz 1492-ben ért partot.' },
+      { id: 'vasco', name: 'Vasco da Gama — Calicut (1498)', lat: 11.2588, lon: 75.7804, info: 'Vasco da Gama 1498-ban érkezett Indiába.' },
+      { id: 'dias', name: 'Bartolomeu Dias — Jóreménység foka (1488)', lat: -34.3568, lon: 18.4740, info: 'Dias 1488-ban kerülte meg a fokot.' },
+      { id: 'magellan_strait', name: 'Magellán-szoros', lat: -52.8, lon: -70.9, info: 'Magellán a szoroson haladt át.' },
+      { id: 'cebu', name: 'Cebu — Magellán (1521)', lat: 10.3157, lon: 123.8854, info: 'Magellán 1521-ben érkezett Cebuhoz.' }
+    ];
+
+    const map = L.map('map', {center:[20,0],zoom:2});
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+
+    const markers = {};
+    places.forEach(p=>{
+      const m = L.marker([p.lat,p.lon]).addTo(map).bindPopup(`<b>${p.name}</b><br>${p.info}`);
+      markers[p.id]=m;
+    });
+
+    const matchArea = document.getElementById('matchArea');
+    const explorers = [
+      {key:'Kolumbusz',id:'columbus'},
+      {key:'Vasco da Gama',id:'vasco'},
+      {key:'Bartolomeu Dias',id:'dias'},
+      {key:'Magellán (szoros)',id:'magellan_strait'},
+      {key:'Magellán (Cebu)',id:'cebu'}
+    ];
+
+    const shuffledPlaces = places.slice().sort(()=>Math.random()-0.5);
+
+    explorers.forEach(ex=>{
+      const div = document.createElement('div');
+      div.className='match-item';
+      const left = document.createElement('div'); left.textContent=ex.key;
+      const select = document.createElement('select');
+      select.dataset.exId = ex.id;
+      const emptyOpt = document.createElement('option'); emptyOpt.value=''; emptyOpt.textContent='-- válassz helyet --'; select.appendChild(emptyOpt);
+      shuffledPlaces.forEach(p=>{ const o = document.createElement('option'); o.value=p.id; o.textContent=p.name; select.appendChild(o);});
+      div.appendChild(left); div.appendChild(select); matchArea.appendChild(div);
+    });
+
+    document.getElementById('searchBtn').addEventListener('click', ()=>{
+      const q = document.getElementById('search').value.trim().toLowerCase();
+      const found = places.find(p=> p.name.toLowerCase().includes(q) );
+      if(found){
+        map.setView([found.lat,found.lon],6);
+        markers[found.id].openPopup();
+      } else alert('Nincs találat.');
+    });
+
+    document.getElementById('fitAll').addEventListener('click', ()=>{
+      map.fitBounds(Object.values(markers).map(m=>m.getLatLng()),{padding:[40,40]});
+    });
+
+    document.getElementById('checkMatches').addEventListener('click', ()=>{
+      const selects = matchArea.querySelectorAll('select');
+      let correct=0, total=selects.length;
+      selects.forEach(s=>{ if(s.value===s.dataset.exId) correct++; });
+      const result = document.getElementById('matchResult');
+      result.textContent = `${correct} / ${total} helyes`;
+      result.style.color = correct===total ? 'green' : 'darkred';
+    });
+
+    document.getElementById('showAnswers').addEventListener('click', ()=>{
+      const selects = matchArea.querySelectorAll('select');
+      selects.forEach(s=> s.value = s.dataset.exId );
+    });
+
+    document.getElementById('printBtn').addEventListener('click', ()=>window.print());
+  </script>
+</body>
+</html>
